@@ -298,6 +298,62 @@ public sealed class InstallationRegistryTests : IDisposable
         await sync.Sync();
         Assert.Equal(2, client.Requests.Count);
     }
+
+    // W-REGLOOP (30 Nov 2026): a PC whose clock ran four or more hours fast re-sent its record about 13 times a second.
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(30)]
+    [InlineData(-5)]
+    public async Task AClockHoursOffFromTheServersSendsOnceNotForEver(int hoursOff)
+    {
+        var server = new DateTimeOffset(2026, 11, 30, 14, 0, 0, TimeSpan.Zero);
+        DateTimeOffset pc = server.AddHours(hoursOff);
+        // The server keeps lastSeen until 20 hours have passed, as registry.ts does.
+        var client = new FakeRegistryClient { LastSeen = () => server };
+        (RegistrySync sync, _) = MakeSync(client, now: () => pc);
+        await sync.Start();
+        await sync.Sync();
+        await sync.Sync();
+        Assert.Single(client.Requests);
+        Assert.Equal(pc, sync.Store.Record!.AcceptedAt);
+
+        pc = pc.AddHours(23);
+        await sync.Sync();
+        Assert.Single(client.Requests);
+        pc = pc.AddHours(1);
+        await sync.Sync();
+        Assert.Equal(2, client.Requests.Count);
+        await sync.Sync();
+        Assert.Equal(2, client.Requests.Count);
+    }
+
+    [Fact]
+    public void AClockPutBackSendsOnceAndARecordFromBefore232FallsBackToLastSeen()
+    {
+        var start = new DateTimeOffset(2026, 11, 30, 10, 0, 0, TimeSpan.Zero);
+        InstallationRecord record = new InstallationStore(folder).LoadOrCreate(null, Windows, "Sharan", start);
+        InstallationRecord older = record with { Uploaded = record.Current, LastSeen = start };
+        Assert.Null(older.AcceptedAt);
+        Assert.False(older.IsDue(start.AddHours(23)));
+        Assert.True(older.IsDue(start.AddHours(24)));
+
+        InstallationRecord accepted = older with { AcceptedAt = start.AddHours(5) };
+        Assert.False(accepted.IsDue(start.AddHours(28)), "timed from AcceptedAt, not the server's lastSeen");
+        Assert.True(accepted.IsDue(start.AddHours(29)));
+        Assert.True(accepted.IsDue(start.AddHours(4)), "the clock was put back: send once");
+    }
+
+    [Fact]
+    public void AcceptedAtIsSavedAndReadBack()
+    {
+        var at = new DateTimeOffset(2026, 11, 30, 19, 30, 0, TimeSpan.Zero);
+        var store = new InstallationStore(folder);
+        _ = store.LoadOrCreate(null, Windows, "Sharan", at);
+        store.Update(r => r with { Uploaded = r.Current, LastSeen = at, AcceptedAt = at });
+        Assert.Equal(at, new InstallationStore(folder).LoadExisting()!.AcceptedAt);
+        Assert.Contains("\"acceptedAt\"", File.ReadAllText(Path.Combine(folder, "installation.json")), StringComparison.Ordinal);
+    }
 }
 
 /// <summary>Stands in for the registry function.</summary>

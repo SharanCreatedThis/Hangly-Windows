@@ -60,6 +60,17 @@ public sealed record InstallationRecord
     /// <summary>The registry's <c>lastSeen</c> after the last accepted upload.</summary>
     public DateTimeOffset? LastSeen { get; init; }
 
+    /// <summary>This PC's clock when the registry last accepted an upload. The daily heartbeat is timed from it.</summary>
+    /// <remarks>
+    /// W-REGLOOP (30 Nov 2026): the heartbeat used to be timed from <see cref="LastSeen"/>, which is the server's clock,
+    /// against this PC's clock. The server moves <c>lastSeen</c> only after 20 hours, so on a PC whose clock ran four
+    /// or more hours fast the record was still due right after every accepted upload, and the app sent again at once,
+    /// for ever: about 13 requests a second per PC. Both readings now come from the same clock, so an upload just
+    /// accepted is never due again unless something changed. Null for a record written before 2.3.2, which falls back
+    /// to <see cref="LastSeen"/> once and then has this.
+    /// </remarks>
+    public DateTimeOffset? AcceptedAt { get; init; }
+
     /// <summary>How often <c>lastSeen</c> is refreshed when nothing else has changed.</summary>
     public static readonly TimeSpan HeartbeatInterval = TimeSpan.FromHours(24);
 
@@ -80,7 +91,10 @@ public sealed record InstallationRecord
             return true;
         }
 
-        return now - LastSeen.Value >= HeartbeatInterval;
+        DateTimeOffset since = AcceptedAt ?? LastSeen.Value;
+
+        // The clock has been put back since then: send once, which records a fresh AcceptedAt from the clock as it is.
+        return now < since || now - since >= HeartbeatInterval;
     }
 }
 
