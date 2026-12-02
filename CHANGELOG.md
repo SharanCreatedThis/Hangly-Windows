@@ -6,7 +6,7 @@ pulls the section out and the release workflow hands it to both.
 
 Headings are `## <version> — <date>`. Nothing else is a version heading.
 
-## 2.3.2 — Unreleased
+## 2.3.2 — 2026-12-02
 
 **Fixed**
 
