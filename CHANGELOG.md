@@ -21,6 +21,9 @@ Headings are `## <version> — <date>`. Nothing else is a version heading.
 - **Your log stays yours.** Hangly's log no longer records your Windows user name or the names
   and folders of pictures you import.
 - A rare crash when the charms changed while they were being drawn.
+- **Hangly no longer checks in with its server over and over.** On a PC whose clock was set a few
+  hours ahead, Hangly kept re-sending its once-a-day check-in, many times a second, for as long as
+  it ran. It now checks in once a day, whatever the clock says.
 
 ## 2.3.1 — 2026-10-06
 

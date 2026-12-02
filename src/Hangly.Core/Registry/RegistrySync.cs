@@ -159,6 +159,7 @@ public sealed class RegistrySync
         {
             Uploaded = sent,
             LastSeen = response.LastSeen,
+            AcceptedAt = now(),
             City = response.City,
             Region = response.Region,
             Country = response.Country,
@@ -168,7 +169,8 @@ public sealed class RegistrySync
         backoff = retryInterval;
         StopRetrying();
 
-        // A rename typed while the request was out is due now.
+        // A rename typed while the request was out is due now; otherwise this sends any waiting crash reports. The
+        // heartbeat can no longer be due here: it is timed from AcceptedAt, just set (W-REGLOOP).
         _ = Sync();
     }
 
